@@ -35,6 +35,7 @@ A personal portfolio mobile app featuring an organizational history, academic ba
 |---|---|---|
 | 1-6 | Web portfolio with Django | [Web portfolio repository](https://github.com/msystemctrl/myportofolio) |
 | 7 | Basic Flutter | [TUGAS7.md](/essay/Tugas7.md) |
+| 8 | Flutter Navigation, Layouts, Forms, and Input Elements | [TUGAS8.md](/essay/Tugas8.md) |
 
 ## Credits
 
