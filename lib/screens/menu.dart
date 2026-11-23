@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/app_colors.dart';
-// import 'package:myportofolio_mobile/project_form.dart';
+import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:myportofolio_mobile/widgets/project_card.dart';
 
@@ -15,7 +15,9 @@ class MyHomePage extends StatelessWidget {
     ItemHomepage("Lihat Experience", Icons.work, AppColors.menuNavy),
     ItemHomepage("Lihat Education", Icons.school, AppColors.menuBlue),
     ItemHomepage("Lihat Proyek", Icons.folder, AppColors.menuOrange),
-    ItemHomepage("Tambah Proyek", Icons.add_circle, AppColors.menuGreen),
+    ItemHomepage("Tambah Proyek", Icons.add_circle, AppColors.menuGreen,
+      page: (context) => const ProjectFormPage(),
+    ),
     ItemHomepage("Tambah Experience", Icons.post_add, AppColors.menuPurple),
     ItemHomepage("Logout", Icons.logout, AppColors.menuRed),
   ];
@@ -130,60 +132,8 @@ class ItemHomepage {
   final String name;
   final IconData icon;
   final Color color;
+  // Halaman tujuan saat kartu ditekan. Jika kosong, kartu hanya menampilkan SnackBar.
+  final WidgetBuilder? page;
 
-  ItemHomepage(this.name, this.icon, this.color);
+  ItemHomepage(this.name, this.icon, this.color, {this.page});
 }
-
-// class ItemCard extends StatelessWidget {
-//   final ItemHomepage item;
-
-//   const ItemCard(this.item, {super.key});
-
-//   @override
-//   Widget build(BuildContext context) {
-//     return Material(
-//       // Warna latar diambil dari data item, sehingga tiap kartu berbeda.
-//       color: item.color,
-//       borderRadius: BorderRadius.circular(12),
-//       child: InkWell(
-//         // Aksi ketika kartu ditekan oleh pengguna.
-//         onTap: () {
-//           // Menampilkan SnackBar dengan pesan interaktif.
-//           ScaffoldMessenger.of(context)
-//             ..hideCurrentSnackBar()
-//             ..showSnackBar(
-//               SnackBar(
-//                 content: Text("Kamu telah menekan tombol ${item.name}!"),
-//               ),
-//             );
-//           // Navigate ke halaman yang sesuai
-//           if (item.name == "Tambah Proyek") {
-//             Navigator.push(
-//               context,
-//               MaterialPageRoute(
-//                 builder: (context) => const ProjectFormPage(),
-//               ),
-//             );
-//           }
-//         },
-//         child: Container(
-//           padding: const EdgeInsets.all(8),
-//           child: Center(
-//             child: Column(
-//               mainAxisAlignment: MainAxisAlignment.center,
-//               children: [
-//                 Icon(item.icon, color: Colors.white, size: 30.0),
-//                 const Padding(padding: EdgeInsets.all(3)),
-//                 Text(
-//                   item.name,
-//                   textAlign: TextAlign.center,
-//                   style: const TextStyle(color: Colors.white),
-//                 ),
-//               ],
-//             ),
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-// }
