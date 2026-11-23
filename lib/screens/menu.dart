@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/app_colors.dart';
+import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:myportofolio_mobile/widgets/project_card.dart';
@@ -15,10 +16,18 @@ class MyHomePage extends StatelessWidget {
     ItemHomepage("Lihat Experience", Icons.work, AppColors.menuNavy),
     ItemHomepage("Lihat Education", Icons.school, AppColors.menuBlue),
     ItemHomepage("Lihat Proyek", Icons.folder, AppColors.menuOrange),
-    ItemHomepage("Tambah Proyek", Icons.add_circle, AppColors.menuGreen,
+    ItemHomepage(
+      "Tambah Proyek",
+      Icons.add_circle,
+      AppColors.menuGreen,
       page: (context) => const ProjectFormPage(),
     ),
-    ItemHomepage("Tambah Experience", Icons.post_add, AppColors.menuPurple),
+    ItemHomepage(
+      "Tambah Experience",
+      Icons.post_add,
+      AppColors.menuPurple,
+      page: (context) => const ExperienceFormPage(),
+    ),
     ItemHomepage("Logout", Icons.logout, AppColors.menuRed),
   ];
 
