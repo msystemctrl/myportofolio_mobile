@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/app_colors.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
+import 'package:myportofolio_mobile/screens/project_list_screen.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:myportofolio_mobile/widgets/project_card.dart';
+import 'package:provider/provider.dart';
 
 class MyHomePage extends StatelessWidget {
   MyHomePage({super.key});
@@ -15,12 +18,18 @@ class MyHomePage extends StatelessWidget {
   final List<ItemHomepage> items = [
     ItemHomepage("Lihat Experience", Icons.work, AppColors.menuNavy),
     ItemHomepage("Lihat Education", Icons.school, AppColors.menuBlue),
-    ItemHomepage("Lihat Proyek", Icons.folder, AppColors.menuOrange),
+    ItemHomepage(
+      "Lihat Proyek",
+      Icons.folder,
+      AppColors.menuOrange,
+      page: (context) => const ProjectListScreen(),
+    ),
     ItemHomepage(
       "Tambah Proyek",
       Icons.add_circle,
       AppColors.menuGreen,
       page: (context) => const ProjectFormPage(),
+      requiresAuth: true,
     ),
     ItemHomepage(
       "Tambah Experience",
@@ -28,14 +37,32 @@ class MyHomePage extends StatelessWidget {
       AppColors.menuPurple,
       page: (context) => const ExperienceFormPage(),
     ),
-    ItemHomepage("Logout", Icons.logout, AppColors.menuRed),
+    ItemHomepage(
+      "Logout",
+      Icons.logout,
+      AppColors.menuRed,
+      action: (context) async {
+        final authState = context.read<AuthState>();
+
+        if (!authState.isLoggedIn) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text("Kamu belum login.")));
+          return;
+        }
+
+        await authState.logout();
+
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text("Logout berhasil.")));
+        }
+      },
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    // Scaffold menyediakan struktur visual dasar halaman (AppBar, Body, SnackBar).
     return Scaffold(
-      // AppBar menampilkan bar bagian atas halaman aplikasi.
       appBar: AppBar(
         title: const Text(
           'MyPortfolio',
@@ -44,16 +71,13 @@ class MyHomePage extends StatelessWidget {
         backgroundColor: Theme.of(context).colorScheme.primary,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      // Drawer menu navigasi di sisi kiri layar.
       drawer: const LeftDrawer(),
-      // Halaman dapat digulir agar semua kartu tetap terjangkau di layar kecil.
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Baris horizontal untuk menampilkan 3 InfoCard secara sejajar.
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,7 +88,6 @@ class MyHomePage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16.0),
-              // Bagian tengah: pesan sambutan dan kisi tombol menu portofolio.
               Center(
                 child: Column(
                   children: [
@@ -78,7 +101,6 @@ class MyHomePage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    // GridView menampilkan kartu tombol dalam tata letak kisi 3 kolom.
                     GridView.count(
                       primary: false,
                       physics: const NeverScrollableScrollPhysics(),
@@ -86,7 +108,6 @@ class MyHomePage extends StatelessWidget {
                       crossAxisSpacing: 10,
                       mainAxisSpacing: 10,
                       crossAxisCount: 3,
-                      // shrinkWrap agar ukuran kisi menyesuaikan tinggi konten anak.
                       shrinkWrap: true,
                       children: items.map((ItemHomepage item) {
                         return ItemCard(item);
@@ -104,7 +125,6 @@ class MyHomePage extends StatelessWidget {
 }
 
 class InfoCard extends StatelessWidget {
-  // Kartu informasi yang menampilkan judul (title) dan isi (content).
   final String title;
   final String content;
 
@@ -113,14 +133,11 @@ class InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      // Memberikan efek bayangan kartu elevasi 2 unit.
       elevation: 2.0,
       color: Colors.white,
       child: Container(
-        // Menyesuaikan lebar kartu dengan proporsi layar (dibagi 3.5).
         width: MediaQuery.of(context).size.width / 3.5,
         padding: const EdgeInsets.all(16.0),
-        // Menyusun teks title dan content secara vertikal.
         child: Column(
           children: [
             Text(
@@ -141,8 +158,16 @@ class ItemHomepage {
   final String name;
   final IconData icon;
   final Color color;
-  // Halaman tujuan saat kartu ditekan. Jika kosong, kartu hanya menampilkan SnackBar.
   final WidgetBuilder? page;
+  final bool requiresAuth;
+  final Future<void> Function(BuildContext)? action;
 
-  ItemHomepage(this.name, this.icon, this.color, {this.page});
+  ItemHomepage(
+    this.name,
+    this.icon,
+    this.color, {
+    this.page,
+    this.requiresAuth = false,
+    this.action,
+  });
 }
