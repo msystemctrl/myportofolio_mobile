@@ -6,61 +6,54 @@ import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:provider/provider.dart';
 
 class LeftDrawer extends StatelessWidget {
   const LeftDrawer({super.key});
 
   Future<void> _openAddProject(BuildContext context) async {
-    Navigator.pop(context);
-
-    if (!context.read<AuthState>().isLoggedIn) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
-      );
-
-      if (!context.mounted) return;
-
-      if (!context.read<AuthState>().isLoggedIn) return;
-    }
-
+    // Login dulu selagi drawer masih terbuka supaya `context` tetap valid.
+    // Jika drawer ditutup lebih dulu, context-nya ikut di-dispose dan form
+    // tidak akan pernah dibuka setelah login berhasil.
+    if (!await ensureLoggedIn(context)) return;
     if (!context.mounted) return;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const ProjectFormPage()),
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(builder: (_) => const ProjectFormPage()));
+  }
+
+  Future<void> _login(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    navigator.pop();
+
+    final loggedIn = await navigator.push<bool>(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
     );
+
+    if (loggedIn ?? false) {
+      messenger.showSnackBar(const SnackBar(content: Text('Login berhasil.')));
+    }
   }
 
   Future<void> _logout(BuildContext context) async {
-    Navigator.pop(context);
-
+    // Simpan referensi sebelum drawer ditutup, karena context drawer akan
+    // di-dispose setelah pop().
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final authState = context.read<AuthState>();
+    navigator.pop();
 
-    if (!authState.isLoggedIn) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Kamu belum login.")));
-      return;
-    }
-
-    try {
-      await authState.logout();
-
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Logout berhasil.")));
-    } catch (e) {
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Logout gagal: $e")));
-    }
+    await authState.logout();
+    messenger.showSnackBar(const SnackBar(content: Text('Logout berhasil.')));
   }
 
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = context.watch<AuthState>().isLoggedIn;
+
     return Drawer(
       child: ListView(
         children: [
@@ -126,11 +119,18 @@ class LeftDrawer extends StatelessWidget {
             },
           ),
           const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Logout'),
-            onTap: () => _logout(context),
-          ),
+          if (isLoggedIn)
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Logout'),
+              onTap: () => _logout(context),
+            )
+          else
+            ListTile(
+              leading: const Icon(Icons.login),
+              title: const Text('Login'),
+              onTap: () => _login(context),
+            ),
         ],
       ),
     );

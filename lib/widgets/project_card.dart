@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
-import 'package:myportofolio_mobile/services/auth_state.dart';
-import 'package:provider/provider.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 
 class ItemCard extends StatelessWidget {
   final ItemHomepage item;
@@ -26,22 +24,8 @@ class ItemCard extends StatelessWidget {
 
     if (page == null) return;
 
-    // Memeriksa autentikasi untuk halaman yang dilindungi.
-    if (item.requiresAuth) {
-      final authState = context.read<AuthState>();
-
-      if (!authState.isLoggedIn) {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const LoginScreen()),
-        );
-
-        if (!context.mounted) return;
-
-        // Jika login gagal atau halaman login ditutup, jangan lanjut.
-        if (!context.read<AuthState>().isLoggedIn) return;
-      }
-    }
+    // Halaman yang dilindungi hanya dibuka setelah pengguna login.
+    if (item.requiresAuth && !await ensureLoggedIn(context)) return;
 
     if (!context.mounted) return;
 
