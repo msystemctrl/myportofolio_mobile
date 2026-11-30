@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/app_colors.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
@@ -12,7 +13,10 @@ import 'package:provider/provider.dart';
 class LeftDrawer extends StatelessWidget {
   const LeftDrawer({super.key});
 
-  Future<void> _openAddProject(BuildContext context) async {
+  Future<void> _openProtected(
+    BuildContext context,
+    Widget Function() page,
+  ) async {
     // Login dulu selagi drawer masih terbuka supaya `context` tetap valid.
     // Jika drawer ditutup lebih dulu, context-nya ikut di-dispose dan form
     // tidak akan pernah dibuka setelah login berhasil.
@@ -21,7 +25,7 @@ class LeftDrawer extends StatelessWidget {
 
     final navigator = Navigator.of(context);
     navigator.pop();
-    navigator.push(MaterialPageRoute(builder: (_) => const ProjectFormPage()));
+    navigator.push(MaterialPageRoute(builder: (_) => page()));
   }
 
   Future<void> _login(BuildContext context) async {
@@ -104,19 +108,26 @@ class LeftDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.add_circle_outline),
             title: const Text('Add Project'),
-            onTap: () => _openAddProject(context),
+            onTap: () => _openProtected(context, () => const ProjectFormPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.work_outline),
+            title: const Text('View Experiences'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ExperienceListScreen(),
+                ),
+              );
+            },
           ),
           ListTile(
             leading: const Icon(Icons.post_add),
             title: const Text('Add Experience'),
-            onTap: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ExperienceFormPage(),
-                ),
-              );
-            },
+            onTap: () =>
+                _openProtected(context, () => const ExperienceFormPage()),
           ),
           const Divider(),
           if (isLoggedIn)

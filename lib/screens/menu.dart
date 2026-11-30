@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/app_colors.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
@@ -16,7 +17,12 @@ class MyHomePage extends StatelessWidget {
   final String kelas = "PBP E";
 
   final List<ItemHomepage> items = [
-    ItemHomepage("Lihat Experience", Icons.work, AppColors.menuNavy),
+    ItemHomepage(
+      "Lihat Experience",
+      Icons.work,
+      AppColors.menuNavy,
+      page: (context) => const ExperienceListScreen(),
+    ),
     ItemHomepage("Lihat Education", Icons.school, AppColors.menuBlue),
     ItemHomepage(
       "Lihat Proyek",
@@ -36,6 +42,7 @@ class MyHomePage extends StatelessWidget {
       Icons.post_add,
       AppColors.menuPurple,
       page: (context) => const ExperienceFormPage(),
+      requiresAuth: true,
     ),
     ItemHomepage(
       "Logout",
