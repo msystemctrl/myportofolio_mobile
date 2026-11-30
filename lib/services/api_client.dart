@@ -50,7 +50,7 @@ class ApiClient {
       ),
     );
 
-    final decoded = jsonDecode(response.body);
+    final decoded = _decodeJson(response);
     // DRF mengembalikan List langsung, atau {"results": [...]} jika
     // pagination diaktifkan.
     final items = decoded is Map<String, dynamic>
@@ -75,7 +75,7 @@ class ApiClient {
       ),
     );
 
-    return Project.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    return Project.fromJson(_decodeJson(response) as Map<String, dynamic>);
   }
 
   Future<String> obtainToken(String username, String password) async {
@@ -88,7 +88,7 @@ class ApiClient {
         ),
       );
 
-      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = _decodeJson(response) as Map<String, dynamic>;
       return decoded['token'] as String;
     } on ApiException catch (e) {
       // obtain_auth_token membalas 400 untuk kredensial yang salah.
@@ -111,6 +111,11 @@ class ApiClient {
   void dispose() {
     _client.close();
   }
+
+  /// Server DRF mengirim JSON tanpa charset, sehingga `response.body` bisa
+  /// salah decode (mis. "·" menjadi "Â·"). Paksa UTF-8 dari bodyBytes.
+  dynamic _decodeJson(http.Response response) =>
+      jsonDecode(utf8.decode(response.bodyBytes));
 
   /// Menjalankan request, lalu melempar [ApiException] (bukan mengembalikan
   /// null) untuk kegagalan jaringan maupun respons non-2xx.
@@ -151,7 +156,7 @@ class ApiClient {
   /// Merangkum error validasi DRF, misalnya {"title": ["This field is required."]}.
   String? _validationMessage(http.Response response) {
     try {
-      final decoded = jsonDecode(response.body);
+      final decoded = _decodeJson(response);
       if (decoded is! Map<String, dynamic> || decoded.isEmpty) return null;
 
       return decoded.entries
