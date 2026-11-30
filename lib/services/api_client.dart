@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 
 /// Exception thrown when an API request fails.
@@ -50,14 +51,7 @@ class ApiClient {
       ),
     );
 
-    final decoded = _decodeJson(response);
-    // DRF mengembalikan List langsung, atau {"results": [...]} jika
-    // pagination diaktifkan.
-    final items = decoded is Map<String, dynamic>
-        ? decoded['results'] as List<dynamic>
-        : decoded as List<dynamic>;
-
-    return items
+    return _decodeList(response)
         .map((item) => Project.fromJson(item as Map<String, dynamic>))
         .toList();
   }
@@ -76,6 +70,36 @@ class ApiClient {
     );
 
     return Project.fromJson(_decodeJson(response) as Map<String, dynamic>);
+  }
+
+  /// GET publik: tidak memerlukan token.
+  Future<List<Experience>> getExperiences() async {
+    final response = await _send(
+      () => _client.get(
+        _uri('/api/v1/experience/'),
+        headers: const {'Accept': 'application/json'},
+      ),
+    );
+
+    return _decodeList(response)
+        .map((item) => Experience.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// POST terautentikasi: mengirim `Authorization: Token <key>`.
+  Future<Experience> createExperience(
+    Experience experience, {
+    required String token,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _uri('/api/v1/experience/'),
+        headers: _jsonHeaders(token: token),
+        body: jsonEncode(experience.toJson()),
+      ),
+    );
+
+    return Experience.fromJson(_decodeJson(response) as Map<String, dynamic>);
   }
 
   Future<String> obtainToken(String username, String password) async {
@@ -116,6 +140,15 @@ class ApiClient {
   /// salah decode (mis. "·" menjadi "Â·"). Paksa UTF-8 dari bodyBytes.
   dynamic _decodeJson(http.Response response) =>
       jsonDecode(utf8.decode(response.bodyBytes));
+
+  /// DRF mengembalikan List langsung, atau {"results": [...]} jika
+  /// pagination diaktifkan.
+  List<dynamic> _decodeList(http.Response response) {
+    final decoded = _decodeJson(response);
+    return decoded is Map<String, dynamic>
+        ? decoded['results'] as List<dynamic>
+        : decoded as List<dynamic>;
+  }
 
   /// Menjalankan request, lalu melempar [ApiException] (bukan mengembalikan
   /// null) untuk kegagalan jaringan maupun respons non-2xx.
