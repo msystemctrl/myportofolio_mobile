@@ -15,6 +15,9 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference. -->
+
+[![CI](https://github.com/msystemctrl/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/msystemctrl/myportofolio_mobile/actions/workflows/main.yaml)
+
 # MyPortfolio Mobile — Marsya Rizka Aulia
 
 | | |
@@ -36,6 +39,7 @@ A personal portfolio mobile app featuring an organizational history, academic ba
 | 1-6 | Web portfolio with Django | [Web portfolio repository](https://github.com/msystemctrl/myportofolio) |
 | 7 | Basic Flutter | [TUGAS7.md](/essay/Tugas7.md) |
 | 8 | Flutter Navigation, Layouts, Forms, and Input Elements | [TUGAS8.md](/essay/Tugas8.md) |
+| 9 | Flutter Backend Integration, Authentication, and CI/CD | [TUGAS9.md](/essay/Tugas9.md) |
 
 ## Credits
 
