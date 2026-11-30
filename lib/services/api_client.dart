@@ -1,115 +1,168 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:myportofolio_mobile/config.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 
+/// Exception thrown when an API request fails.
+///
+/// [statusCode] adalah kode HTTP, atau 0 bila tidak ada respons sama sekali
+/// (tidak ada koneksi / timeout). [message] aman ditampilkan ke pengguna.
+class ApiException implements Exception {
+  const ApiException(this.statusCode, this.message);
+
+  final int statusCode;
+  final String message;
+
+  bool get isUnauthorized => statusCode == 401;
+
+  @override
+  String toString() => message;
+}
+
+/// HTTP client for the MyPortfolio Django REST Framework backend.
 class ApiClient {
-  static const String baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000',
-  );
+  ApiClient({http.Client? client, this.baseUrl = apiBaseUrl})
+    : _client = client ?? http.Client();
+
+  static const Duration _timeout = Duration(seconds: 15);
 
   final http.Client _client;
-
-  ApiClient({http.Client? client}) : _client = client ?? http.Client();
-
-  Map<String, String> get _headers => {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json',
-  };
-
-  Map<String, String> _authHeaders(String token) => {
-    ..._headers,
-    'Authorization': 'Token $token',
-  };
+  final String baseUrl;
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
-  Future<String> login(String username, String password) async {
-    final response = await _client.post(
-      _uri('/api/v1/auth/token/'),
-      headers: _headers,
-      body: jsonEncode({'username': username, 'password': password}),
-    );
+  // Kunci header berupa string biasa (bukan HttpHeaders dari dart:io)
+  // agar klien tetap berjalan di Flutter Web.
+  Map<String, String> _jsonHeaders({String? token}) => {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json; charset=UTF-8',
+    if (token != null) 'Authorization': 'Token $token',
+  };
 
-    if (response.statusCode != 200) {
-      throw ApiException('Login gagal: ${response.body}', response.statusCode);
-    }
-
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    return data['token'] as String;
-  }
-
+  /// GET publik: tidak memerlukan token.
   Future<List<Project>> getProjects() async {
-    final response = await _client.get(
-      _uri('/api/v1/projects/'),
-      headers: _headers,
+    final response = await _send(
+      () => _client.get(
+        _uri('/api/v1/projects/'),
+        headers: const {'Accept': 'application/json'},
+      ),
     );
-
-    if (response.statusCode != 200) {
-      throw ApiException(
-        'Gagal mengambil proyek: ${response.body}',
-        response.statusCode,
-      );
-    }
 
     final decoded = jsonDecode(response.body);
-    final List<dynamic> data = decoded is List
-        ? decoded
-        : decoded['results'] as List<dynamic>;
+    // DRF mengembalikan List langsung, atau {"results": [...]} jika
+    // pagination diaktifkan.
+    final items = decoded is Map<String, dynamic>
+        ? decoded['results'] as List<dynamic>
+        : decoded as List<dynamic>;
 
-    return data
+    return items
         .map((item) => Project.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
-  Future<Project> createProject(Project project, String token) async {
-    final response = await _client.post(
-      _uri('/api/v1/projects/'),
-      headers: _authHeaders(token),
-      body: jsonEncode({
-        'title': project.title,
-        'meta': project.meta,
-        'description': project.description,
-        'tags': project.tags,
-        'order': project.order,
-        'project_url': project.projectUrl,
-        'project_image_url': project.projectImageUrl,
-      }),
+  /// POST terautentikasi: mengirim `Authorization: Token <key>`.
+  Future<Project> createProject(
+    Project project, {
+    required String token,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _uri('/api/v1/projects/'),
+        headers: _jsonHeaders(token: token),
+        body: jsonEncode(project.toJson()),
+      ),
     );
-
-    if (response.statusCode != 201 && response.statusCode != 200) {
-      throw ApiException(
-        'Gagal menambahkan proyek: ${response.body}',
-        response.statusCode,
-      );
-    }
 
     return Project.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
-  Future<void> logout(String token) async {
-    final response = await _client.post(
-      _uri('/api/v1/auth/logout/'),
-      headers: _authHeaders(token),
-    );
+  Future<String> obtainToken(String username, String password) async {
+    try {
+      final response = await _send(
+        () => _client.post(
+          _uri('/api/v1/auth/token/'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({'username': username, 'password': password}),
+        ),
+      );
 
-    if (response.statusCode != 200 && response.statusCode != 204) {
-      throw ApiException('Logout gagal: ${response.body}', response.statusCode);
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      return decoded['token'] as String;
+    } on ApiException catch (e) {
+      // obtain_auth_token membalas 400 untuk kredensial yang salah.
+      if (e.statusCode == 400) {
+        throw const ApiException(400, 'Username atau password salah.');
+      }
+      rethrow;
     }
+  }
+
+  Future<void> logout({required String token}) async {
+    await _send(
+      () => _client.post(
+        _uri('/api/v1/auth/logout/'),
+        headers: _jsonHeaders(token: token),
+      ),
+    );
   }
 
   void dispose() {
     _client.close();
   }
-}
 
-class ApiException implements Exception {
-  final String message;
-  final int statusCode;
+  /// Menjalankan request, lalu melempar [ApiException] (bukan mengembalikan
+  /// null) untuk kegagalan jaringan maupun respons non-2xx.
+  Future<http.Response> _send(Future<http.Response> Function() request) async {
+    final http.Response response;
+    try {
+      response = await request().timeout(_timeout);
+    } on TimeoutException {
+      throw const ApiException(0, 'Server tidak merespons. Coba lagi nanti.');
+    } on http.ClientException {
+      throw const ApiException(
+        0,
+        'Tidak dapat terhubung ke server. Periksa koneksi dan API_BASE_URL.',
+      );
+    }
 
-  ApiException(this.message, this.statusCode);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response;
+    }
+    throw ApiException(response.statusCode, _messageFor(response));
+  }
 
-  @override
-  String toString() => message;
+  /// Memetakan status code ke pesan ramah pengguna, tanpa membocorkan
+  /// body mentah (misalnya halaman error HTML saat DEBUG=True).
+  String _messageFor(http.Response response) {
+    return switch (response.statusCode) {
+      400 =>
+        _validationMessage(response) ??
+            'Permintaan tidak valid. Periksa kembali data yang dikirim.',
+      401 => 'Sesi tidak valid atau telah berakhir. Silakan login kembali.',
+      403 => 'Kamu tidak memiliki izin untuk melakukan aksi ini.',
+      404 => 'Data tidak ditemukan.',
+      >= 500 => 'Terjadi kesalahan pada server (${response.statusCode}).',
+      _ => 'Permintaan gagal (${response.statusCode}).',
+    };
+  }
+
+  /// Merangkum error validasi DRF, misalnya {"title": ["This field is required."]}.
+  String? _validationMessage(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic> || decoded.isEmpty) return null;
+
+      return decoded.entries
+          .map((entry) {
+            final value = entry.value;
+            final text = value is List ? value.join(', ') : '$value';
+            return '${entry.key}: $text';
+          })
+          .join('\n');
+    } on FormatException {
+      return null;
+    }
+  }
 }

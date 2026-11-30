@@ -22,7 +22,7 @@ class MyApp extends StatelessWidget {
           dispose: (_, apiClient) => apiClient.dispose(),
         ),
         ChangeNotifierProvider<AuthState>(
-          create: (context) => AuthState(apiClient: context.read<ApiClient>()),
+          create: (context) => AuthState(context.read<ApiClient>()),
         ),
       ],
       child: MaterialApp(

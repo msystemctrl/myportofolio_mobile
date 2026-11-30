@@ -1,31 +1,31 @@
 import 'package:flutter/foundation.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 
+/// Holds the in-memory authentication token for the current session.
 class AuthState extends ChangeNotifier {
-  final ApiClient apiClient;
+  AuthState(this._apiClient, {String? initialToken}) : _token = initialToken;
 
+  final ApiClient _apiClient;
   String? _token;
-
-  AuthState({required this.apiClient});
 
   String? get token => _token;
 
   bool get isLoggedIn => _token != null;
 
   Future<void> login(String username, String password) async {
-    final receivedToken = await apiClient.login(username, password);
-
-    _token = receivedToken;
+    _token = await _apiClient.obtainToken(username, password);
     notifyListeners();
   }
 
   Future<void> logout() async {
-    final currentToken = _token;
-
-    if (currentToken == null) return;
+    final current = _token;
+    if (current == null) return;
 
     try {
-      await apiClient.logout(currentToken);
+      await _apiClient.logout(token: current);
+    } on ApiException {
+      // Token mungkin sudah tidak valid atau server tidak terjangkau.
+      // Sesi lokal tetap harus dihapus, ditangani di blok finally.
     } finally {
       _token = null;
       notifyListeners();
