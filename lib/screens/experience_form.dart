@@ -1,6 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/app_colors.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
   const ExperienceFormPage({super.key});
@@ -19,6 +25,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
 
   String? _category;
   DateTime? _endDate;
+  bool _isSubmitting = false;
 
   static const Map<String, String> _categories = {
     'organization': 'Organization',
@@ -100,6 +107,12 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     return null;
   }
 
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
   void _resetForm() {
     _formKey.currentState!.reset();
     setState(() {
@@ -108,45 +121,100 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     });
   }
 
-  void _save() {
-    // Dialog hanya tampil jika seluruh input lolos validasi.
+  /// Mengembalikan `true` bila pengguna memilih membuka daftar experience.
+  Future<bool?> _showSuccessDialog(Experience created) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Pengalaman berhasil ditambahkan!'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Judul: ${created.title}'),
+              Text('Kategori: ${created.categoryDisplay}'),
+              Text('Selesai: ${created.endedDate ?? 'Masih berlangsung'}'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Tutup'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Lihat Daftar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    // Dialog dan request hanya jalan jika seluruh input lolos validasi.
     if (!_formKey.currentState!.validate()) return;
 
-    final title = _titleController.text.trim();
-    final description = _descriptionController.text.trim();
-    final thumbnail = _thumbnailController.text.trim();
+    // Guard kedua: pastikan sesi masih ada tepat sebelum mengirim.
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Pengalaman berhasil ditambahkan!'),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Judul: $title'),
-                Text('Deskripsi: $description'),
-                Text('Kategori: ${_categories[_category]}'),
-                Text('Thumbnail: ${thumbnail.isEmpty ? '-' : thumbnail}'),
-                Text(
-                  'Selesai: ${_endDate == null ? 'Masih berlangsung' : _formatDate(_endDate!)}',
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              child: const Text('Tutup'),
-              onPressed: () {
-                Navigator.pop(context);
-                _resetForm();
-              },
-            ),
-          ],
-        );
-      },
+    final authState = context.read<AuthState>();
+    final apiClient = context.read<ApiClient>();
+    final token = authState.token;
+    if (token == null) return;
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    final experience = Experience(
+      title: _titleController.text.trim(),
+      description: _descriptionController.text.trim(),
+      category: _category!,
+      thumbnail: _thumbnailController.text.trim(),
+      endedAt: _endDate == null ? null : _formatDate(_endDate!),
     );
+
+    try {
+      final created = await apiClient.createExperience(
+        experience,
+        token: token,
+      );
+      if (!mounted) return;
+
+      final viewList = await _showSuccessDialog(created);
+      if (!mounted) return;
+
+      _resetForm();
+
+      if (viewList ?? false) {
+        // Layar daftar mengambil data baru di initState(), jadi entri yang
+        // baru dibuat langsung muncul.
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const ExperienceListScreen()),
+        );
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      if (e.isUnauthorized) {
+        // Token dicabut / kedaluwarsa: hapus sesi lalu minta login ulang.
+        await authState.logout();
+        if (!mounted) return;
+        _showSnackBar('Sesi berakhir. Silakan login kembali.');
+        await ensureLoggedIn(context);
+      } else {
+        _showSnackBar('Gagal menambahkan experience: ${e.message}');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 
   @override
@@ -264,11 +332,20 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                   style: ButtonStyle(
                     backgroundColor: WidgetStateProperty.all(AppColors.ink),
                   ),
-                  onPressed: _save,
-                  child: const Text(
-                    'Simpan',
-                    style: TextStyle(color: Colors.white),
-                  ),
+                  onPressed: _isSubmitting ? null : _save,
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text(
+                          'Simpan',
+                          style: TextStyle(color: Colors.white),
+                        ),
                 ),
               ),
             ],
